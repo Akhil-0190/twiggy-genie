@@ -1,0 +1,37 @@
+# Dependencies
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# Next.js
+/.next/
+/out/
+/build
+
+# Environment & Secrets (NEVER commit)
+.env
+.env.*
+!.env.example
+
+# Local planning bible & raw dataset archive (NEVER commit)
+PROJECT_BIBLE.local.md
+*.local.md
+1797832421911-twiggy_genie_v1.zip
+
+# Vercel & Neon local state
+.vercel
+.neon
+
+# Testing & Logs
+/coverage
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.DS_Store
+*.tsbuildinfo
+next-env.d.ts
