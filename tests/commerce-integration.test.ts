@@ -74,6 +74,12 @@ describe("Commerce & Guardrail Integration (Live Neon DB)", () => {
     });
 
     // 4. Closed restaurant trap: R013 (Spice Junction 13) is closed
+    const closedSearch = await searchRestaurants(vegUser, {
+      query: "Spice Junction 13",
+    });
+    expect(closedSearch.closed_matching_restaurants.length).toBe(1);
+    expect(closedSearch.closed_matching_restaurants[0].id).toBe("R013");
+
     const closedMenu = await getRestaurantMenu(otherUser, "R013");
     expect(closedMenu.restaurant.is_open).toBe(false);
     expect(closedMenu.closed_warning).toBeTruthy();

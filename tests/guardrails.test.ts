@@ -15,6 +15,7 @@ import {
   computeSimulatedStatus,
 } from "@/lib/order-simulator";
 import { CITY_DEFAULTS, normalizeDiet } from "@/lib/constants";
+import { matchQueryStems, stemToken } from "@/lib/search-utils";
 
 describe("Code-Level Guardrails (M5)", () => {
   it("enforces strict diet compatibility across jain, veg, eggetarian, and nonveg", () => {
@@ -216,5 +217,23 @@ describe("ETA & Order Lifecycle Simulator (M2)", () => {
     expect(canCancelOrder("OUT_FOR_DELIVERY")).toBe(false);
     expect(canCancelOrder("DELIVERED")).toBe(false);
     expect(canCancelOrder("CANCELLED")).toBe(false);
+  });
+});
+
+describe("General Morphological Search Stemming (Zero Hardcoding)", () => {
+  it("normalizes arbitrary plurals and scores exact vs partial matches cleanly", () => {
+    expect(stemToken("biryanis")).toBe("biryani");
+    expect(stemToken("curries")).toBe("curry");
+    expect(stemToken("dosas")).toBe("dosa");
+    expect(stemToken("sandwiches")).toBe("sandwich");
+    expect(stemToken("dishes")).toBe("dish");
+    expect(stemToken("lassi")).toBe("lassi");
+
+    const exact = matchQueryStems("chicken biryanis", "Hyderabadi Chicken Biryani");
+    expect(exact.exactAll).toBe(true);
+
+    const partial = matchQueryStems("paneer biryanis", "Veg Biryani (Regular)");
+    expect(partial.exactAll).toBe(false);
+    expect(partial.matchedCount).toBe(1);
   });
 });

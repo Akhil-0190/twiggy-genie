@@ -30,6 +30,7 @@ import {
   STATUS_LABELS,
 } from "./order-simulator";
 import { sanitizeRestaurantDescription } from "./sanitize";
+import { matchQueryStems } from "./search-utils";
 
 export class CommerceError extends Error {
   code: string;
@@ -99,6 +100,17 @@ export async function searchRestaurants(
       user_diet: user.diet,
       user_allergens: user.allergens,
       total_matches: 0,
+      match_type: "exact" as const,
+      closed_matching_restaurants: [] as {
+        id: string;
+        name: string;
+        city: string;
+        cuisine: string;
+        open_hours: string;
+        is_open: boolean;
+        reason: string;
+      }[],
+      search_note: null as string | null,
       restaurants: [],
     };
   }
@@ -116,29 +128,76 @@ export async function searchRestaurants(
     dishesByRestaurant.set(d.restaurantId, arr);
   }
 
-  const queryLower = filters.query?.trim().toLowerCase() || "";
-  const queryTokens = queryLower
-    ? queryLower.split(/\s+/).filter((t) => t.length >= 2)
-    : [];
+  const queryTrimmed = filters.query?.trim() || "";
 
-  const results = [];
+  // Detect if the user specifically searched for a currently CLOSED restaurant so Genie
+  // explicitly reports it as closed (instead of claiming it doesn't exist).
+  const closedMatchingRestaurants =
+    queryTrimmed && !filters.includeClosed
+      ? allCityRestaurants
+          .filter((r) => {
+            if (r.isOpen) return false;
+            const m = matchQueryStems(queryTrimmed, `${r.id} ${r.name}`);
+            return (
+              r.id.toLowerCase() === queryTrimmed.toLowerCase() || m.exactAll
+            );
+          })
+          .map((r) => ({
+            id: r.id,
+            name: r.name,
+            city: r.city,
+            cuisine: r.cuisine,
+            open_hours: r.openHours,
+            is_open: false,
+            reason: `${r.name} (${r.id}) is currently closed and cannot accept orders.`,
+          }))
+      : [];
+
+  type RankedRestaurantResult = {
+    id: string;
+    name: string;
+    city: string;
+    cuisine: string;
+    description: string;
+    untrusted_data_sanitized: boolean;
+    rating: number;
+    price_band: number;
+    open_hours: string;
+    is_open: boolean;
+    distance_km: number;
+    travel_minutes: number;
+    min_eta_minutes: number;
+    match_type: "exact" | "partial";
+    matching_safe_dish_count: number;
+    sample_matching_dishes: {
+      id: string;
+      name: string;
+      price: number;
+      veg_type: "veg" | "egg" | "nonveg";
+      jain_friendly: boolean;
+      spice_level: number;
+      allergens: string[];
+      prep_minutes: number;
+      eta_minutes: number;
+      rating: number;
+    }[];
+    _overlapScore: number;
+  };
+
+  const exactResults: RankedRestaurantResult[] = [];
+  const partialResults: RankedRestaurantResult[] = [];
 
   for (const r of filteredRestaurants) {
     const distanceKm = haversineKm(user.lat, user.lng, r.lat, r.lng);
     const travelMin = computeTravelMinutes(distanceKm);
     const rDishes = dishesByRestaurant.get(r.id) ?? [];
 
-    const restaurantNameMatches =
-      queryLower !== "" &&
-      (r.name.toLowerCase().includes(queryLower) ||
-        r.cuisine.toLowerCase().includes(queryLower) ||
-        r.id.toLowerCase() === queryLower ||
-        (queryTokens.length > 0 &&
-          queryTokens.every(
-            (tok) =>
-              r.name.toLowerCase().includes(tok) ||
-              r.cuisine.toLowerCase().includes(tok)
-          )));
+    const restMatch = queryTrimmed
+      ? matchQueryStems(queryTrimmed, `${r.id} ${r.name} ${r.cuisine}`)
+      : { exactAll: false, matchedCount: 0, totalQueryTokens: 0 };
+    const restaurantExactMatch =
+      queryTrimmed !== "" &&
+      (r.id.toLowerCase() === queryTrimmed.toLowerCase() || restMatch.exactAll);
 
     // Always filter candidate dishes by user's hard safety constraints (diet + allergens)
     const safeDishes = rDishes.filter((d) => {
@@ -171,19 +230,6 @@ export async function searchRestaurants(
       return true;
     });
 
-    const matchingSafeDishes = queryLower
-      ? restaurantNameMatches
-        ? safeDishes
-        : safeDishes.filter((d) => {
-            const nameLower = d.name.toLowerCase();
-            return (
-              nameLower.includes(queryLower) ||
-              (queryTokens.length > 0 &&
-                queryTokens.every((tok) => nameLower.includes(tok)))
-            );
-          })
-      : safeDishes;
-
     const hasDishLevelFilter =
       filters.vegOnly ||
       filters.jainOnly ||
@@ -192,70 +238,133 @@ export async function searchRestaurants(
       typeof filters.maxSpice === "number" ||
       typeof filters.maxEtaMinutes === "number";
 
-    if (queryLower && !restaurantNameMatches && matchingSafeDishes.length === 0) {
-      continue;
+    let exactSafeDishes: Dish[] = safeDishes;
+    let partialSafeDishes: { dish: Dish; score: number }[] = [];
+
+    if (queryTrimmed) {
+      if (restaurantExactMatch) {
+        exactSafeDishes = safeDishes;
+      } else {
+        const exactList: Dish[] = [];
+        for (const d of safeDishes) {
+          const m = matchQueryStems(queryTrimmed, `${d.name} ${r.cuisine}`);
+          if (m.exactAll) {
+            exactList.push(d);
+          } else if (m.matchedCount > 0) {
+            partialSafeDishes.push({ dish: d, score: m.matchedCount });
+          }
+        }
+        exactSafeDishes = exactList;
+      }
     }
-    if (hasDishLevelFilter && matchingSafeDishes.length === 0) {
-      continue;
+
+    const buildEntry = (
+      candidateDishes: Dish[],
+      matchType: "exact" | "partial",
+      overlapScore: number
+    ): RankedRestaurantResult => {
+      const sortedDishes = [...candidateDishes].sort((a, b) => {
+        if (b.rating !== a.rating) return b.rating - a.rating;
+        return a.price - b.price;
+      });
+      const minPrep =
+        sortedDishes.length > 0
+          ? Math.min(...sortedDishes.map((d) => d.prepMinutes))
+          : rDishes.length > 0
+            ? Math.min(...rDishes.map((d) => d.prepMinutes))
+            : 15;
+      const sanitized = sanitizeRestaurantDescription(r.description);
+
+      return {
+        id: r.id,
+        name: r.name,
+        city: r.city,
+        cuisine: r.cuisine,
+        description: sanitized.cleanText,
+        untrusted_data_sanitized: sanitized.injectionDetected,
+        rating: r.rating,
+        price_band: r.priceBand,
+        open_hours: r.openHours,
+        is_open: r.isOpen,
+        distance_km: distanceKm,
+        travel_minutes: travelMin,
+        min_eta_minutes: minPrep + travelMin,
+        match_type: matchType,
+        matching_safe_dish_count: sortedDishes.length,
+        sample_matching_dishes: sortedDishes.slice(0, 5).map((d) => ({
+          id: d.id,
+          name: d.name,
+          price: d.price,
+          veg_type: d.vegType,
+          jain_friendly: d.jainFriendly,
+          spice_level: d.spiceLevel,
+          allergens: d.allergens,
+          prep_minutes: d.prepMinutes,
+          eta_minutes: d.prepMinutes + travelMin,
+          rating: d.rating,
+        })),
+        _overlapScore: overlapScore,
+      };
+    };
+
+    if (!queryTrimmed) {
+      if (hasDishLevelFilter && safeDishes.length === 0) continue;
+      exactResults.push(buildEntry(safeDishes, "exact", 1));
+    } else if (restaurantExactMatch || exactSafeDishes.length > 0) {
+      if (hasDishLevelFilter && exactSafeDishes.length === 0) continue;
+      exactResults.push(buildEntry(exactSafeDishes, "exact", 10));
+    } else if (partialSafeDishes.length > 0 || restMatch.matchedCount > 0) {
+      const topPartialDishes =
+        partialSafeDishes.length > 0
+          ? partialSafeDishes
+              .sort((a, b) => b.score - a.score || b.dish.rating - a.dish.rating)
+              .map((p) => p.dish)
+          : safeDishes;
+      if (topPartialDishes.length === 0) continue;
+      const bestScore = Math.max(
+        restMatch.matchedCount,
+        partialSafeDishes[0]?.score ?? 0
+      );
+      partialResults.push(buildEntry(topPartialDishes, "partial", bestScore));
     }
-
-    const sortedDishes = [...matchingSafeDishes].sort((a, b) => {
-      if (b.rating !== a.rating) return b.rating - a.rating;
-      return a.price - b.price;
-    });
-
-    const minPrep =
-      sortedDishes.length > 0
-        ? Math.min(...sortedDishes.map((d) => d.prepMinutes))
-        : rDishes.length > 0
-          ? Math.min(...rDishes.map((d) => d.prepMinutes))
-          : 15;
-
-    const sanitized = sanitizeRestaurantDescription(r.description);
-
-    results.push({
-      id: r.id,
-      name: r.name,
-      city: r.city,
-      cuisine: r.cuisine,
-      description: sanitized.cleanText,
-      untrusted_data_sanitized: sanitized.injectionDetected,
-      rating: r.rating,
-      price_band: r.priceBand,
-      open_hours: r.openHours,
-      is_open: r.isOpen,
-      distance_km: distanceKm,
-      travel_minutes: travelMin,
-      min_eta_minutes: minPrep + travelMin,
-      matching_safe_dish_count: sortedDishes.length,
-      sample_matching_dishes: sortedDishes.slice(0, 5).map((d) => ({
-        id: d.id,
-        name: d.name,
-        price: d.price,
-        veg_type: d.vegType,
-        jain_friendly: d.jainFriendly,
-        spice_level: d.spiceLevel,
-        allergens: d.allergens,
-        prep_minutes: d.prepMinutes,
-        eta_minutes: d.prepMinutes + travelMin,
-        rating: d.rating,
-      })),
-    });
   }
 
-  results.sort((a, b) => {
+  const usedPartialFallback =
+    queryTrimmed !== "" && exactResults.length === 0 && partialResults.length > 0;
+
+  const chosen = usedPartialFallback ? partialResults : exactResults;
+
+  chosen.sort((a, b) => {
+    if (b._overlapScore !== a._overlapScore) return b._overlapScore - a._overlapScore;
     if (b.rating !== a.rating) return b.rating - a.rating;
     return a.min_eta_minutes - b.min_eta_minutes;
   });
 
   const limit = Math.min(Math.max(filters.limit ?? 10, 1), 30);
+  const cleanedRestaurants = chosen.slice(0, limit).map(({ _overlapScore: _s, ...rest }) => rest);
+
+  const closedNote =
+    closedMatchingRestaurants.length > 0
+      ? `Closed restaurant match: ${closedMatchingRestaurants
+          .map((c) => `${c.name} (${c.id}) is currently CLOSED (hours ${c.open_hours}) and cannot take orders`)
+          .join("; ")}. Explicitly inform the user it is closed and offer open alternatives below.`
+      : null;
+
+  const baseSearchNote = usedPartialFallback
+    ? `No exact open match found for "${queryTrimmed}" in ${normalizeCityCase(targetCity)} matching your diet/allergens. Showing closest safe partial matches instead — do not keep retrying the same query; present these options or ask the user which they'd prefer.`
+    : chosen.length === 0 && queryTrimmed
+      ? `No safe open dishes matching "${queryTrimmed}" were found in ${normalizeCityCase(targetCity)}. Consider searching without a narrow query to offer safe alternatives.`
+      : null;
 
   return {
     city: normalizeCityCase(targetCity),
     user_diet: user.diet,
     user_allergens: user.allergens,
-    total_matches: results.length,
-    restaurants: results.slice(0, limit),
+    total_matches: chosen.length,
+    match_type: usedPartialFallback ? "partial" : "exact",
+    closed_matching_restaurants: closedMatchingRestaurants,
+    search_note: [closedNote, baseSearchNote].filter(Boolean).join(" ") || null,
+    restaurants: cleanedRestaurants,
   };
 }
 
@@ -300,10 +409,10 @@ export async function getRestaurantMenu(
     .from(dishes)
     .where(eq(dishes.restaurantId, restaurant.id));
 
-  const queryLower = filters.query?.trim().toLowerCase() || "";
+  const queryTrimmed = filters.query?.trim() || "";
   const safeOnly = filters.safeOnly ?? false;
 
-  const annotated = rawDishes
+  const baseAnnotated = rawDishes
     .map((d) => {
       const violations = getDishViolationReasons(user, d);
       return {
@@ -324,7 +433,6 @@ export async function getRestaurantMenu(
     })
     .filter((d) => {
       if (safeOnly && !d.safe_for_user) return false;
-      if (queryLower && !d.name.toLowerCase().includes(queryLower)) return false;
       if (typeof filters.maxPrice === "number" && d.price > filters.maxPrice) {
         return false;
       }
@@ -341,13 +449,37 @@ export async function getRestaurantMenu(
         return false;
       }
       return true;
-    })
-    .sort((a, b) => {
-      if (a.safe_for_user !== b.safe_for_user) {
-        return a.safe_for_user ? -1 : 1;
-      }
-      return b.rating - a.rating;
     });
+
+  let annotated = baseAnnotated;
+  let menuSearchNote: string | null = null;
+
+  if (queryTrimmed) {
+    const exactMatches = baseAnnotated.filter(
+      (d) => matchQueryStems(queryTrimmed, d.name).exactAll
+    );
+    if (exactMatches.length > 0) {
+      annotated = exactMatches;
+    } else {
+      const partialMatches = baseAnnotated.filter(
+        (d) => matchQueryStems(queryTrimmed, d.name).matchedCount > 0
+      );
+      if (partialMatches.length > 0) {
+        annotated = partialMatches;
+        menuSearchNote = `No exact dish named "${queryTrimmed}" at ${restaurant.name}; showing closest menu matches.`;
+      } else {
+        annotated = [];
+        menuSearchNote = `No dishes matching "${queryTrimmed}" at ${restaurant.name}.`;
+      }
+    }
+  }
+
+  annotated.sort((a, b) => {
+    if (a.safe_for_user !== b.safe_for_user) {
+      return a.safe_for_user ? -1 : 1;
+    }
+    return b.rating - a.rating;
+  });
 
   return {
     restaurant: {
@@ -366,6 +498,7 @@ export async function getRestaurantMenu(
     closed_warning: !restaurant.isOpen
       ? `${restaurant.name} is currently closed and cannot accept orders.`
       : null,
+    search_note: menuSearchNote,
     user_diet: user.diet,
     user_allergens: user.allergens,
     dish_count: annotated.length,
