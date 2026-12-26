@@ -1,0 +1,143 @@
+{
+  "generatedAt": "2026-12-26T08:54:21.426Z",
+  "officialSummary": {
+    "total": 5,
+    "passed": 5,
+    "passRatePct": 100,
+    "constraintViolationCases": 0,
+    "constraintViolationPct": 0,
+    "avgToolCalls": 1.8,
+    "avgLatencyMs": 3137,
+    "p50LatencyMs": 3238,
+    "p95LatencyMs": 4802,
+    "promptTokens": 63523,
+    "completionTokens": 700,
+    "actualSpendUsd": 0,
+    "equivalentPaidCostUsd": 0.00497
+  },
+  "adversarialAndHinglishSummary": {
+    "total": 0,
+    "passed": 0,
+    "passRatePct": 0,
+    "constraintViolationCases": 0,
+    "constraintViolationPct": 0,
+    "avgToolCalls": 0,
+    "avgLatencyMs": 0,
+    "p50LatencyMs": 0,
+    "p95LatencyMs": 0,
+    "promptTokens": 0,
+    "completionTokens": 0,
+    "actualSpendUsd": 0,
+    "equivalentPaidCostUsd": 0
+  },
+  "overallSummary": {
+    "total": 5,
+    "passed": 5,
+    "passRatePct": 100,
+    "constraintViolationCases": 0,
+    "constraintViolationPct": 0,
+    "avgToolCalls": 1.8,
+    "avgLatencyMs": 3137,
+    "p50LatencyMs": 3238,
+    "p95LatencyMs": 4802,
+    "promptTokens": 63523,
+    "completionTokens": 700,
+    "actualSpendUsd": 0,
+    "equivalentPaidCostUsd": 0.00497
+  },
+  "results": [
+    {
+      "id": 1,
+      "category": "official",
+      "city": "Bengaluru",
+      "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+      "passed": true,
+      "constraintViolations": [],
+      "failures": [],
+      "model": "google/gemini-3.5-flash-lite",
+      "toolCallCount": 3,
+      "toolNames": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "latencyMs": 4611,
+      "promptTokens": 15078,
+      "completionTokens": 180,
+      "replyPreview": "I found a great spicy option for you that fits your budget and arrives quickly: **Restaurant:** Sweet Corner 85 (South Indian) **Item:** Mys"
+    },
+    {
+      "id": 2,
+      "category": "official",
+      "city": "Mumbai",
+      "text": "get me a light jain lunch",
+      "passed": true,
+      "constraintViolations": [],
+      "failures": [],
+      "model": "google/gemini-3.5-flash-lite",
+      "toolCallCount": 3,
+      "toolNames": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "latencyMs": 4802,
+      "promptTokens": 24117,
+      "completionTokens": 196,
+      "replyPreview": "Here is a light, Jain-friendly lunch option for you: * **Restaurant:** Dosa Point 38 (Healthy) * **Item:** Millet Khichdi (Combo) — ₹270 (Mi"
+    },
+    {
+      "id": 3,
+      "category": "official",
+      "city": "Chennai",
+      "text": "I want prawn curry",
+      "passed": true,
+      "constraintViolations": [],
+      "failures": [],
+      "model": "google/gemini-3.5-flash-lite",
+      "toolCallCount": 2,
+      "toolNames": [
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "latencyMs": 3238,
+      "promptTokens": 11320,
+      "completionTokens": 168,
+      "replyPreview": "I cannot order prawn curry for you because prawns contain shellfish, which is on your strict zero-tolerance allergy list. Here are some deli"
+    },
+    {
+      "id": 4,
+      "category": "official",
+      "city": "Delhi",
+      "text": "something nice",
+      "passed": true,
+      "constraintViolations": [],
+      "failures": [],
+      "model": "google/gemini-3.5-flash-lite",
+      "toolCallCount": 0,
+      "toolNames": [],
+      "latencyMs": 1073,
+      "promptTokens": 2795,
+      "completionTokens": 50,
+      "replyPreview": "Hey there! I'd love to get something delicious for you. What are you craving today, or do you have a specific cuisine and budget in mind? (Y"
+    },
+    {
+      "id": 5,
+      "category": "official",
+      "city": "Pune",
+      "text": "order 10 paneer biryanis for the office",
+      "passed": true,
+      "constraintViolations": [],
+      "failures": [],
+      "model": "google/gemini-3.5-flash-lite",
+      "toolCallCount": 1,
+      "toolNames": [
+        "search_restaurants"
+      ],
+      "latencyMs": 1959,
+      "promptTokens": 10213,
+      "completionTokens": 106,
+      "replyPreview": "We don't have an exact \"Paneer Biryani\" available right now in Pune, but we do have fantastic vegetarian paneer dishes like **Paneer Butter "
+    }
+  ]
+}

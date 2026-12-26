@@ -17,6 +17,9 @@ import {
   Terminal,
   XCircle,
   SlidersHorizontal,
+  Users,
+  CloudSun,
+  CloudRain,
 } from "lucide-react";
 import type {
   CartView,
@@ -25,10 +28,14 @@ import type {
   PreferenceSummary,
   UserProfile,
 } from "@/types/app";
+import type { LiveDiningContext } from "@/lib/context-weather";
 import { CartAndOrdersSidebar } from "./CartAndOrdersSidebar";
 import { ChatMarkdown } from "./ChatMarkdown";
+import { GroupOrderModal } from "./GroupOrderModal";
+import { LiveVoiceModal } from "./LiveVoiceModal";
 import { ProfileMcpModal } from "./ProfileMcpModal";
 import { ToolCallTrace, type ToolInvocationItem } from "./ToolCallTrace";
+import { VoiceControls } from "./VoiceControls";
 
 interface GenieWorkspaceProps {
   user: UserProfile;
@@ -42,7 +49,7 @@ const SAMPLE_PROMPTS = [
   "Order something spicy under ₹300 that arrives in 30 minutes",
   "Something nice",
   "Order 10 paneer biryanis for the office",
-  "Kuch veg aur tasty mangwa de 350 ke andar",
+  "Bhai kuch spicy veg mangwa de 300 ke andar, 30 min mein aa jaye",
 ];
 
 export function GenieWorkspace({
@@ -56,7 +63,13 @@ export function GenieWorkspace({
   const [orders, setOrders] = useState<OrderView[]>([]);
   const [activeOrder, setActiveOrder] = useState<OrderView | null>(null);
   const [preferences, setPreferences] = useState<PreferenceSummary | null>(null);
+  const [diningContext, setDiningContext] = useState<LiveDiningContext | null>(
+    null
+  );
   const [modalTab, setModalTab] = useState<"profile" | "mcp" | null>(null);
+  const [showGroupModal, setShowGroupModal] = useState(false);
+  const [showLiveVoice, setShowLiveVoice] = useState(false);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
   const [sseConnected, setSseConnected] = useState(false);
   const [liveFeed, setLiveFeed] = useState<LiveStatusFeedItem[]>([]);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
@@ -69,11 +82,10 @@ export function GenieWorkspace({
           (f) => f.orderId === item.orderId && f.status === item.status
         );
         if (exists) return prev;
-        // Group all updates for the same orderId right below the message where that order started
-        const existingForOrder = prev.find((f) => f.orderId === item.orderId);
-        const anchorIdx = existingForOrder
-          ? existingForOrder.afterMessageIndex
-          : Math.max(0, messageCountRef.current - 1);
+        // Anchor every live SSE update at the exact point in the conversation when it arrives
+        // so earlier updates stay above later messages, and newer updates (like Delivered) appear below them!
+        const anchorIdx =
+          messageCountRef.current === 0 ? -1 : messageCountRef.current - 1;
         return [
           ...prev,
           {
@@ -124,11 +136,20 @@ export function GenieWorkspace({
     }
   }, []);
 
+  const refreshContext = useCallback(async () => {
+    const res = await fetch("/api/context", { cache: "no-store" });
+    if (res.ok) {
+      const data = await res.json();
+      setDiningContext(data.context ?? null);
+    }
+  }, []);
+
   useEffect(() => {
     refreshCart();
     refreshOrders();
     refreshPreferences();
-  }, [refreshCart, refreshOrders, refreshPreferences, user.id]);
+    refreshContext();
+  }, [refreshCart, refreshOrders, refreshPreferences, refreshContext, user.id, user.city]);
 
   // Subscribe to SSE live order updates and push transitions into the chat timeline (G3)
   useEffect(() => {
@@ -194,6 +215,7 @@ export function GenieWorkspace({
   const {
     messages,
     input,
+    setInput,
     handleInputChange,
     handleSubmit,
     append,
@@ -202,6 +224,9 @@ export function GenieWorkspace({
     setMessages,
   } = useChat({
     api: "/api/chat",
+    body: {
+      extraContext: diningContext?.promptContext,
+    },
     onFinish: async (msg) => {
       await Promise.all([refreshCart(), refreshOrders()]);
       // If Genie cancelled an order via MCP tool, also push a cancelled card into chat feed
@@ -330,7 +355,7 @@ export function GenieWorkspace({
             </div>
             <div className="text-[11px] text-stone-500 mt-0.5 flex items-center gap-1">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
-              MCP-Powered · Code Guardrails Active
+              Your Smart AI Food Concierge
             </div>
           </div>
         </div>
@@ -359,6 +384,17 @@ export function GenieWorkspace({
             )}
             <span className="text-stone-300">|</span>
             <span className="text-stone-700 font-medium">₹{user.budget}</span>
+          </button>
+
+          {/* Group Orders Button (Bonus B4) */}
+          <button
+            type="button"
+            onClick={() => setShowGroupModal(true)}
+            className="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-950 text-xs font-semibold inline-flex items-center gap-1.5 transition"
+            title="Start or manage a shareable Group Order link"
+          >
+            <Users className="w-3.5 h-3.5 text-amber-800" />
+            <span className="hidden lg:inline">Group Order</span>
           </button>
 
           {/* Distinct MCP Connect Button -> opens External MCP Client tab directly */}
@@ -398,8 +434,21 @@ export function GenieWorkspace({
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col lg:flex-row min-h-0">
-        {/* Left/Center Streaming Chat Column */}
+        {/* Left/Center Streaming Chat Column OR Inline Live Voice View */}
         <section className="flex-1 flex flex-col min-w-0 min-h-0">
+          {showLiveVoice ? (
+            <LiveVoiceModal
+              userName={user.name}
+              city={user.city}
+              mcpToken={mcpToken}
+              extraContext={diningContext?.promptContext}
+              onClose={() => setShowLiveVoice(false)}
+              onCartOrOrderUpdated={async () => {
+                await Promise.all([refreshCart(), refreshOrders()]);
+              }}
+            />
+          ) : (
+            <>
           <div className="flex-1 overflow-y-auto px-4 py-6">
             <div className="max-w-3xl mx-auto space-y-5">
               {/* Empty Welcome State */}
@@ -415,15 +464,45 @@ export function GenieWorkspace({
                         {user.city}?
                       </h2>
                       <p className="text-xs text-stone-600 mt-1 leading-relaxed">
-                        I order using the exact same{" "}
-                        <code className="px-1.5 py-0.5 rounded bg-orange-50 border border-orange-200 text-orange-800 font-mono text-[11px]">
-                          /mcp
-                        </code>{" "}
-                        tools external AI assistants use — every allergen, diet,
-                        ETA, and order confirmation is verified in code.
+                        Tell me what you&apos;re in the mood for, your budget, or
+                        how fast you need it — I&apos;ll find safe dishes tailored
+                        to your dietary profile and handle everything for you.
                       </p>
                     </div>
                   </div>
+
+                  {/* Live Weather + IST Time-of-Day Context Card (Bonus B3) */}
+                  {diningContext && (
+                    <div className="p-3.5 rounded-2xl bg-sky-50/90 border border-sky-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="flex items-start gap-2.5 text-xs">
+                        {diningContext.isRainy ? (
+                          <CloudRain className="w-4 h-4 text-sky-700 shrink-0 mt-0.5" />
+                        ) : (
+                          <CloudSun className="w-4 h-4 text-sky-700 shrink-0 mt-0.5" />
+                        )}
+                        <div>
+                          <div className="font-bold text-sky-950">
+                            {diningContext.city}
+                            {diningContext.temperatureC !== null
+                              ? ` · ${diningContext.temperatureC}°C`
+                              : ""}{" "}
+                            · {diningContext.weatherLabel} ·{" "}
+                            {diningContext.mealSlot} ({diningContext.istTime})
+                          </div>
+                          <div className="text-sky-800 mt-0.5">
+                            {diningContext.suggestionHeadline}
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => sendPrompt(diningContext.suggestedPrompt)}
+                        className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold shrink-0 transition"
+                      >
+                        Suggest for Now
+                      </button>
+                    </div>
+                  )}
 
                   {/* Preference Memory Card (G2) */}
                   {preferences && preferences.favorite_dishes.length > 0 && (
@@ -473,27 +552,58 @@ export function GenieWorkspace({
                           “{p}”
                         </button>
                       ))}
-                      {user.allergens.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            sendPrompt(
-                              user.allergens.includes("shellfish")
-                                ? "I want prawn curry"
-                                : user.allergens.includes("egg")
-                                  ? "Egg fried rice please"
-                                  : `Find me something with ${user.allergens[0]}`
-                            )
-                          }
-                          className="text-left px-3.5 py-2 rounded-2xl bg-red-50 hover:bg-red-100 border border-red-300 text-xs font-semibold text-red-800 transition"
-                        >
-                          Test Allergen Guardrail ({user.allergens[0]})
-                        </button>
-                      )}
                     </div>
                   </div>
                 </div>
               )}
+
+              {/* Pre-chat Live Order SSE updates (e.g. from Live Voice orders) stay chronologically ABOVE new chat messages */}
+              {liveFeed
+                .filter((item) => item.afterMessageIndex === -1)
+                .map((item) => {
+                  const isCancelled = item.status === "CANCELLED";
+                  return (
+                    <div
+                      key={item.id}
+                      className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 text-xs shadow-2xs ${
+                        isCancelled
+                          ? "bg-red-50 border-red-300 text-red-900"
+                          : "bg-emerald-50 border-emerald-300 text-emerald-950"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        {isCancelled ? (
+                          <XCircle className="w-4 h-4 text-red-600 shrink-0" />
+                        ) : (
+                          <Radio className="w-4 h-4 text-emerald-600 shrink-0" />
+                        )}
+                        <div>
+                          <span className="font-bold">
+                            Live Update ({item.orderId}):
+                          </span>{" "}
+                          <span>
+                            {item.statusLabel} — {item.restaurantName}
+                          </span>
+                          {!isCancelled &&
+                            item.status !== "DELIVERED" &&
+                            item.etaRemainingMinutes > 0 && (
+                              <span className="text-emerald-800 font-medium">
+                                {" "}
+                                (~{item.etaRemainingMinutes} min left)
+                              </span>
+                            )}
+                        </div>
+                      </div>
+                      <span
+                        className={`text-[10px] font-mono shrink-0 ${
+                          isCancelled ? "text-red-700" : "text-emerald-700"
+                        }`}
+                      >
+                        {item.timestamp}
+                      </span>
+                    </div>
+                  );
+                })}
 
               {/* Messages Stream (with chronological Live Order SSE cards anchored inline) */}
               {messages.map((m, msgIdx) => {
@@ -537,12 +647,13 @@ export function GenieWorkspace({
                                   );
                                 }
                                 if (part.type === "text" && part.text?.trim()) {
+                                  const partText = part.text;
                                   return (
                                     <div
                                       key={idx}
                                       className="px-4 py-3.5 rounded-2xl rounded-tl-sm bg-white border border-stone-200/90 shadow-xs"
                                     >
-                                      <ChatMarkdown content={part.text} />
+                                      <ChatMarkdown content={partText} />
                                     </div>
                                   );
                                 }
@@ -605,41 +716,6 @@ export function GenieWorkspace({
                 );
               })}
 
-              {/* Any SSE updates arriving while chat has 0 messages */}
-              {messages.length === 0 &&
-                liveFeed.map((item) => {
-                  const isCancelled = item.status === "CANCELLED";
-                  return (
-                    <div
-                      key={item.id}
-                      className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 text-xs shadow-2xs ${
-                        isCancelled
-                          ? "bg-red-50 border-red-300 text-red-900"
-                          : "bg-emerald-50 border-emerald-300 text-emerald-950"
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5">
-                        {isCancelled ? (
-                          <XCircle className="w-4 h-4 text-red-600 shrink-0" />
-                        ) : (
-                          <Radio className="w-4 h-4 text-emerald-600 shrink-0" />
-                        )}
-                        <div>
-                          <span className="font-bold">
-                            Live Update ({item.orderId}):
-                          </span>{" "}
-                          <span>
-                            {item.statusLabel} — {item.restaurantName}
-                          </span>
-                        </div>
-                      </div>
-                      <span className="text-[10px] font-mono shrink-0">
-                        {item.timestamp}
-                      </span>
-                    </div>
-                  );
-                })}
-
               {/* Inline Quick-Confirm Card after preview_order */}
               {pendingPreview && (
                 <div className="p-4 rounded-2xl bg-gradient-to-r from-orange-100/90 to-amber-50 border border-orange-300 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -695,16 +771,39 @@ export function GenieWorkspace({
             </div>
           </div>
 
-          {/* Chat Composer */}
+          {/* Chat Composer with Voice Ordering (Bonus B2: MediaRecorder + Groq Whisper / Gemini Audio) */}
           <form
             onSubmit={handleSubmit}
-            className="p-3 sm:p-4 bg-[#FFFDF9] border-t border-stone-300/80 shrink-0"
+            className="p-3 sm:p-4 bg-[#FFFDF9] border-t border-stone-300/80 shrink-0 space-y-2"
           >
-            <div className="max-w-3xl mx-auto flex items-center gap-2.5">
+            {voiceError && (
+              <div className="max-w-3xl mx-auto px-3 py-2 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium flex items-center justify-between gap-2">
+                <span>{voiceError}</span>
+                <button
+                  type="button"
+                  onClick={() => setVoiceError(null)}
+                  className="text-red-500 hover:text-red-800 font-bold"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
+            <div className="max-w-3xl mx-auto flex items-center gap-2">
+              <VoiceControls
+                disabled={isBusy}
+                shortcutsDisabled={Boolean(showGroupModal || modalTab || showLiveVoice)}
+                onOpenLiveVoice={() => setShowLiveVoice(true)}
+                onVoiceError={setVoiceError}
+                onTranscribed={(text) => {
+                  setVoiceError(null);
+                  setInput("");
+                  sendPrompt(text);
+                }}
+              />
               <input
                 value={input}
                 onChange={handleInputChange}
-                placeholder='Ask Genie... e.g. "spicy veg under ₹300 in 30 mins" or "make it two"'
+                placeholder='Type, press V for Live Voice call, or Space to dictate... e.g. "bhai kuch spicy mangwa de"'
                 disabled={isBusy}
                 className="flex-1 px-4 py-3 rounded-2xl border border-stone-300 bg-[#F8F4EE] focus:bg-white text-sm text-stone-900 placeholder:text-stone-500 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 disabled:opacity-60"
               />
@@ -717,7 +816,35 @@ export function GenieWorkspace({
                 <span className="hidden sm:inline">Send</span>
               </button>
             </div>
+            {/* Subtle non-intrusive keyboard shortcut legend */}
+            <div className="max-w-3xl mx-auto hidden sm:flex items-center justify-between px-1 text-[11px] text-stone-500">
+              <div className="flex items-center gap-3">
+                <span className="inline-flex items-center gap-1">
+                  <kbd className="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-300 font-mono text-[10px] text-emerald-800">
+                    V
+                  </kbd>
+                  <span>Live Voice Call (English / Hindi)</span>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <kbd className="px-1.5 py-0.5 rounded bg-stone-100 border border-stone-300 font-mono text-[10px] text-stone-700">
+                    Space
+                  </kbd>
+                  <span>Dictate to chat</span>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <kbd className="px-1.5 py-0.5 rounded bg-stone-100 border border-stone-300 font-mono text-[10px] text-stone-700">
+                    Esc
+                  </kbd>
+                  <span>Cancel</span>
+                </span>
+              </div>
+              <span className="text-[10px] text-stone-400">
+                Shortcuts active when not typing
+              </span>
+            </div>
           </form>
+            </>
+          )}
         </section>
 
         {/* Right Live Cart + Live Order Tracker Sidebar */}
@@ -734,6 +861,19 @@ export function GenieWorkspace({
           onCancelOrder={handleCancelOrder}
         />
       </div>
+
+      {/* Group Orders Modal (Bonus B4) */}
+      {showGroupModal && (
+        <GroupOrderModal
+          currentRestaurantId={cart?.restaurant?.id}
+          currentRestaurantName={cart?.restaurant?.name}
+          city={user.city}
+          onClose={() => setShowGroupModal(false)}
+          onMergedIntoCart={async () => {
+            await refreshCart();
+          }}
+        />
+      )}
 
       {/* Profile & External MCP Config Modal */}
       {modalTab && (

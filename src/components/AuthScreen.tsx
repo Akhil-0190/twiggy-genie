@@ -22,21 +22,21 @@ const DEMO_PERSONAS = [
     password: "password123",
     title: "Aarav · Bengaluru",
     badge: "Veg · No Peanuts · ₹450",
-    note: "Includes past order history for Preference Memory",
+    note: "Includes past orders for one-tap reorder",
   },
   {
     email: "jain.mum@twiggy.app",
     password: "password123",
     title: "Diya · Mumbai",
     badge: "Jain · Gluten-Free · ₹500",
-    note: "Tests strict Jain + gluten code guardrails",
+    note: "Strict Jain · Gluten-Free profile",
   },
   {
     email: "nonveg.hyd@twiggy.app",
     password: "password123",
     title: "Rohan · Hyderabad",
     badge: "Non-Veg · No Shellfish · ₹600",
-    note: "Tests shellfish trap + biryani ordering",
+    note: "Shellfish-free biryani & spice lover",
   },
 ];
 
@@ -132,13 +132,13 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
               Order food from any AI assistant, safely every time.
             </h1>
             <p className="text-stone-300 text-sm leading-relaxed">
-              120 restaurants and 3,000 dishes across 6 Indian cities exposed over
-              authenticated Streamable HTTP{" "}
+              120 restaurants and 3,000 dishes across 6 Indian cities — order
+              naturally by chat, live voice, or connect your favourite AI
+              assistant over{" "}
               <code className="px-1.5 py-0.5 bg-white/10 rounded text-orange-300 font-mono text-xs">
                 /mcp
-              </code>{" "}
-              with code-enforced allergen, diet, budget, and prompt-injection
-              guardrails.
+              </code>
+              .
             </p>
           </div>
 
@@ -337,7 +337,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
 
                 <div>
                   <label className="block text-xs font-semibold text-stone-700 mb-1.5">
-                    Allergens (hard-blocked in code)
+                    Allergies to Avoid
                   </label>
                   <div className="flex flex-wrap gap-2">
                     {VALID_ALLERGENS.map((a) => {
@@ -376,8 +376,8 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
             <div className="flex items-center gap-2 text-xs text-stone-600 bg-emerald-50/80 border border-emerald-200/80 rounded-xl p-3">
               <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
               <span>
-                Dietary rules, allergens, closed-restaurant blocks, and
-                confirmation IDs are enforced server-side in Postgres.
+                Your dietary preferences, allergies, and delivery details are
+                automatically protected on every order.
               </span>
             </div>
           </form>

@@ -23,7 +23,7 @@ function summarizeResult(toolName: string, result: unknown): string | null {
   const r = result as Record<string, unknown>;
 
   if (r.is_guardrail_or_error || r.ok === false) {
-    return `Guardrail Blocked (${String(r.code ?? "ERROR")})`;
+    return `Safety Check (${String(r.code ?? "ERROR")})`;
   }
 
   switch (toolName) {

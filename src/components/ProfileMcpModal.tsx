@@ -83,7 +83,7 @@ export function ProfileMcpModal({
         return;
       }
       onProfileUpdated(data.profile);
-      setStatusMsg("Profile saved! Guardrails updated immediately.");
+      setStatusMsg("Profile saved! Your preferences are updated.");
     } catch {
       setStatusMsg("Error saving profile.");
     } finally {
@@ -129,7 +129,7 @@ export function ProfileMcpModal({
               }`}
             >
               <Shield className="w-3.5 h-3.5" />
-              Safety Profile
+              My Profile
             </button>
             <button
               type="button"
@@ -199,7 +199,7 @@ export function ProfileMcpModal({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-stone-700 mb-1">
-                    Diet (Code-Enforced)
+                    Dietary Preference
                   </label>
                   <select
                     value={diet}
@@ -229,7 +229,7 @@ export function ProfileMcpModal({
 
               <div>
                 <label className="block text-xs font-semibold text-stone-700 mb-1">
-                  Locked Delivery Address
+                  Delivery Address
                 </label>
                 <input
                   value={address}
@@ -237,14 +237,13 @@ export function ProfileMcpModal({
                   className="w-full px-3.5 py-2 rounded-xl bg-white border border-stone-300 text-sm text-stone-900"
                 />
                 <p className="text-[11px] text-stone-500 mt-1">
-                  Locked to your profile — restaurant prompt injections cannot
-                  override your delivery address.
+                  Used automatically for all your Twiggy deliveries.
                 </p>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-stone-700 mb-1.5">
-                  Allergens (Zero Tolerance in Code)
+                  Allergies to Avoid
                 </label>
                 <div className="flex flex-wrap gap-2">
                   {VALID_ALLERGENS.map((a) => {
@@ -273,7 +272,7 @@ export function ProfileMcpModal({
                 className="w-full py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition disabled:opacity-50"
               >
                 <Save className="w-4 h-4" />
-                {saving ? "Saving..." : "Save Safety Profile"}
+                {saving ? "Saving..." : "Save Profile"}
               </button>
             </form>
           ) : (
@@ -282,7 +281,7 @@ export function ProfileMcpModal({
                 Connect <strong>MCP Inspector</strong>, <strong>Cursor</strong>,
                 or <strong>Claude Desktop</strong> directly to your personal
                 Twiggy MCP endpoint. All 8 tools run with your exact diet,
-                allergen, and confirmation-ID guardrails.
+                allergen protection, and order confirmation checks.
               </p>
 
               <div>

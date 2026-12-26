@@ -186,9 +186,8 @@ export function CartAndOrdersSidebar({
                 <div className="p-3 rounded-xl bg-amber-100 border border-amber-300 text-amber-950 text-xs flex items-start gap-2">
                   <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                   <span>
-                    <strong>High-value guardrail (&gt; ₹2,000):</strong> Genie
-                    requires explicit extra confirmation before placing this
-                    order.
+                    <strong>Large order (&gt; ₹2,000):</strong> Genie will
+                    ask for your confirmation before placing this order.
                   </span>
                 </div>
               )}
@@ -234,6 +233,11 @@ export function CartAndOrdersSidebar({
                         )}
                         {item.spice_level > 0 && (
                           <span>Spice {item.spice_level}/5</span>
+                        )}
+                        {item.added_by_name && (
+                          <span className="px-1.5 py-0.2 bg-orange-100 text-orange-800 rounded text-[10px] font-semibold">
+                            by {item.added_by_name}
+                          </span>
                         )}
                       </div>
                     </div>

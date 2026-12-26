@@ -650,19 +650,21 @@ export async function addToCart(
   if (
     cart.restaurantId &&
     cart.restaurantId !== restaurant.id &&
-    existingItems.length > 0
+    existingItems.length > 0 &&
+    !replaceCart
   ) {
-    if (!replaceCart) {
-      throw new CommerceError(
-        "DIFFERENT_RESTAURANT",
-        `Your cart already contains items from restaurant ${cart.restaurantId}. Call clear_cart first or pass replace_cart: true to switch to ${restaurant.name} (${restaurant.id}).`,
-        409,
-        {
-          current_restaurant_id: cart.restaurantId,
-          requested_restaurant_id: restaurant.id,
-        }
-      );
-    }
+    throw new CommerceError(
+      "DIFFERENT_RESTAURANT",
+      `Your cart already contains items from restaurant ${cart.restaurantId}. Call clear_cart first or pass replace_cart: true to switch to ${restaurant.name} (${restaurant.id}).`,
+      409,
+      {
+        current_restaurant_id: cart.restaurantId,
+        requested_restaurant_id: restaurant.id,
+      }
+    );
+  }
+
+  if (replaceCart && existingItems.length > 0) {
     await db.delete(cartItems).where(eq(cartItems.cartId, cart.id));
   }
 
@@ -671,11 +673,16 @@ export async function addToCart(
     .set({ restaurantId: restaurant.id, updatedAt: new Date() })
     .where(eq(carts.id, cart.id));
 
-  const existingLine = existingItems.find((i) => i.dishId === dish.id);
-  if (existingLine && !replaceCart) {
+  const existingLine = replaceCart
+    ? undefined
+    : existingItems.find((i) => i.dishId === dish.id);
+  if (existingLine) {
     await db
       .update(cartItems)
-      .set({ quantity: existingLine.quantity + quantity })
+      .set({
+        quantity: existingLine.quantity + quantity,
+        ...(addedByName ? { addedByName } : {}),
+      })
       .where(eq(cartItems.id, existingLine.id));
   } else {
     await db.insert(cartItems).values({
