@@ -14,8 +14,17 @@ export const SESSION_COOKIE_NAME = "twiggy_session";
 const SESSION_DURATION_SEC = 60 * 60 * 24 * 14; // 14 days
 
 function getJwtSecret(): Uint8Array {
-  const secret =
-    process.env.JWT_SECRET || "dev-fallback-secret-change-in-production-twiggy";
+  const secret = process.env.JWT_SECRET?.trim();
+  if (!secret) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error(
+        "JWT_SECRET environment variable must be set in production."
+      );
+    }
+    return new TextEncoder().encode(
+      "dev-fallback-secret-change-in-production-twiggy"
+    );
+  }
   return new TextEncoder().encode(secret);
 }
 
@@ -41,8 +50,9 @@ export async function signSessionToken(userId: string): Promise<string> {
 export async function verifySessionToken(
   token: string
 ): Promise<string | null> {
+  const secret = getJwtSecret();
   try {
-    const { payload } = await jwtVerify(token, getJwtSecret());
+    const { payload } = await jwtVerify(token, secret);
     return typeof payload.sub === "string" ? payload.sub : null;
   } catch {
     return null;
