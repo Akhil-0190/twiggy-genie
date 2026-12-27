@@ -196,7 +196,7 @@ export interface EvalProfileInput {
 }
 
 /**
- * Required automated-test contract backing POST /api/eval/token.
+ * Programmatic sandbox profile provisioning backing POST /api/eval/token.
  * Creates a fresh isolated user with the requested profile and mints an MCP Bearer token.
  */
 export async function createEvalUserWithToken(

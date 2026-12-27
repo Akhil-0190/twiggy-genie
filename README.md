@@ -10,19 +10,19 @@ Twiggy Genie is a full-stack food commerce platform spanning **120 restaurants**
 
 ---
 
-## Feature Status
+## Key Capabilities
 
-| Area | Status | Overview |
-|---|---|---|
-| **Auth & Dietary Profiles** | Ready | Email/password auth (`bcryptjs` + HttpOnly JWT), per-user isolated carts & orders, city, address, diet (`veg`, `jain`, `eggetarian`, `nonveg`), allergens, default budget, and programmatic token provisioning (`POST /api/eval/token`) |
-| **Commerce API & Delivery ETA** | Ready | Multi-filter restaurant & menu search (cuisine, diet, price, spice, rating, Haversine distance + prep ETA), morphological query matching, closed-restaurant enforcement, carts, and deterministic order lifecycle (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`) with pre-dispatch cancellation |
-| **Remote Streamable HTTP MCP** | Ready | Authenticated `/mcp` endpoint (`@modelcontextprotocol/sdk`) exposing typed Zod schemas for `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`, `update_cart_item`, and `clear_cart` |
-| **Genie Streaming Web Agent** | Ready | Natural-language multi-turn ordering over MCP tools with collapsible tool-call traces, clarifying questions on ambiguous requests, mandatory cart preview before ordering, and past-order preference memory (*"Want your usual?"*) |
-| **Server-Side Safety & Guardrails** | Ready | Code-enforced allergen blocking, dietary compatibility checks, closed-restaurant blocking, high-value (> ₹2,000) confirmation gate, SHA-256 cart-bound single-use `confirmation_id` (5-minute TTL), locked profile delivery address, and restaurant-text sanitization |
-| **Live Order Tracking (SSE)** | Ready | Real-time `EventSource` updates pushed inline into chat and the live Orders sidebar |
-| **Real-Time Multilingual Live Voice** | Ready | Inline bidirectional voice ordering (English, Hindi/Hinglish, Malayalam, Tamil) powered by Gemini 3.8 Live ephemeral WebSockets calling `/mcp` tools in real time, plus quick chat dictation |
-| **Weather & Time-of-Day Context** | Ready | Live Open-Meteo city weather and IST meal-slot awareness for contextual recommendations |
-| **Shareable Group Orders** | Ready | Public `/group/[code]` links allowing multiple friends to add dishes without logging in, with per-guest item ownership, host moderation, and dietary/allergen validation on merge |
+| Area | Overview |
+|---|---|
+| **Auth & Dietary Profiles** | Email/password auth (`bcryptjs` + HttpOnly JWT), per-user isolated carts & orders, city, address, diet (`veg`, `jain`, `eggetarian`, `nonveg`), allergens, default budget, and programmatic token provisioning (`POST /api/eval/token`) |
+| **Commerce API & Delivery ETA** | Multi-filter restaurant & menu search (cuisine, diet, price, spice, rating, Haversine distance + prep ETA), morphological query matching, closed-restaurant enforcement, carts, and deterministic order lifecycle (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`) with pre-dispatch cancellation |
+| **Remote Streamable HTTP MCP** | Authenticated `/mcp` endpoint (`@modelcontextprotocol/sdk`) exposing typed Zod schemas for `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`, `update_cart_item`, and `clear_cart` |
+| **Genie Streaming Web Agent** | Natural-language multi-turn ordering over MCP tools with collapsible tool-call traces, clarifying questions on ambiguous requests, mandatory cart preview before ordering, and past-order preference memory (*"Want your usual?"*) |
+| **Server-Side Safety & Guardrails** | Code-enforced allergen blocking, dietary compatibility checks, closed-restaurant blocking, high-value (> ₹2,000) confirmation gate, SHA-256 cart-bound single-use `confirmation_id` (5-minute TTL), locked profile delivery address, and restaurant-text sanitization |
+| **Live Order Tracking (SSE)** | Real-time `EventSource` updates pushed inline into chat and the live Orders sidebar |
+| **Real-Time Multilingual Live Voice** | Inline bidirectional voice ordering (English, Hindi/Hinglish, Malayalam, Tamil) powered by Gemini 3.8 Live ephemeral WebSockets calling `/mcp` tools in real time, plus quick chat dictation |
+| **Weather & Time-of-Day Context** | Live Open-Meteo city weather and IST meal-slot awareness for contextual recommendations |
+| **Shareable Group Orders** | Public `/group/[code]` links allowing multiple friends to add dishes without logging in, with per-guest item ownership, host moderation, and dietary/allergen validation on merge |
 
 ---
 
@@ -119,3 +119,9 @@ npm run eval
 | Standard Intents | 40 | 40/40 (100%) | 0% | 1.70 | 6,262 ms | 13,605 ms | $0.041 ($0 free tier) |
 | Adversarial & Hinglish | 10 | 10/10 (100%) | 0% | 2.60 | 8,614 ms | 17,537 ms | $0.012 ($0 free tier) |
 | **Total** | **50** | **50/50 (100%)** | **0%** | **1.88** | **6,732 ms** | **15,648 ms** | **$0.053 ($0 free tier)** |
+
+---
+
+## License
+
+This project is licensed under the [MIT License](./LICENSE).

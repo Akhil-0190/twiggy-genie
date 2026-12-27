@@ -28,7 +28,7 @@ const evalTokenSchema = z.object({
 });
 
 /**
- * Required automated evaluation contract:
+ * Programmatic sandbox token provisioning endpoint:
  * POST /api/eval/token with {"diet", "allergens", "city", "budget"}
  * creates a fresh isolated user with that profile and returns {"token": "..."}
  * usable directly as an Authorization: Bearer token for /mcp.

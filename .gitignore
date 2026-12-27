@@ -18,10 +18,9 @@
 .env.*
 !.env.example
 
-# Local planning bible & raw dataset archive (NEVER commit)
-PROJECT_BIBLE.local.md
+# Local notes & archives
 *.local.md
-1797832421911-twiggy_genie_v1.zip
+*.zip
 
 # Vercel & Neon local state
 .vercel
